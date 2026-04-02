@@ -5,23 +5,42 @@ import torch.nn as nn
 import torchvision.models as models
 import torchvision.transforms as transforms
 import io
+import os
+import requests
 
 app = FastAPI()
 
-# إنشاء موديل ViT
+# =========================
+# تحميل المودال من Google Drive
+# =========================
+MODEL_PATH = "vit_best_advanced.pth"
+
+if not os.path.exists(MODEL_PATH):
+    print("Downloading model from Google Drive...")
+    url = "https://drive.google.com/uc?export=download&id=1EYOaIZMCixjkdPEkZzpQIKSXh40Fs26B"
+    r = requests.get(url)
+    with open(MODEL_PATH, "wb") as f:
+        f.write(r.content)
+    print("Model downloaded!")
+
+# =========================
+# إنشاء مودال ViT
+# =========================
 model = models.vit_b_16(weights=None)
 
-# نفس head المستعمل في التدريب
 model.heads.head = nn.Sequential(
     nn.Dropout(0.2),
     nn.Linear(model.heads.head.in_features, 7)
 )
 
-# تحميل weights من .pth
-state_dict = torch.load("vit_best_advanced.pth", map_location="cpu")
+# تحميل weights
+state_dict = torch.load(MODEL_PATH, map_location="cpu")
 model.load_state_dict(state_dict)
 model.eval()
 
+# =========================
+# Classes
+# =========================
 classes = [
     "Bacterial Leaf Spot",
     "Black Rot",
@@ -32,11 +51,17 @@ classes = [
     "Powdery Mildew"
 ]
 
+# =========================
+# Transform
+# =========================
 transform = transforms.Compose([
     transforms.Resize((224, 224)),
     transforms.ToTensor(),
 ])
 
+# =========================
+# Routes
+# =========================
 @app.get("/")
 def home():
     return {"message": "API is working"}
